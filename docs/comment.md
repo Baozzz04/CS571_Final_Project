@@ -1,0 +1,1 @@
+You clearly show how residents can compare their neighborhood with the city and how officials can find areas where both pollution and asthma ER visit rates are high. For O4, define what counts as “high.” For example, you could flag neighborhoods in the top 20% for both PM2.5 and asthma ER visit rates during the same reporting period, then apply the same rule separately to NO2

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Compare annual air pollution in NYC Community Districts with the city and bordering districts.">
+  <title>NYC Air & Neighborhoods · RQ1</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="vendor/d3.v7.min.js"></script>
+  <script defer src="vendor/topojson-client.min.js"></script>
+  <script defer src="model.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="./"><span class="brand-icon" aria-hidden="true">▦</span> NYC Air & Neighborhoods</a><span class="project-label">CS 571 · Neighborhood comparison</span></header>
+  <main>
+    <section class="intro">
+      <p class="eyebrow">RQ1 · LOCAL AIR QUALITY</p>
+      <h1>How does your neighborhood compare?</h1>
+      <p>Explore annual air pollution across New York City. Compare your Community District with NYC and the districts that share its borders.</p>
+    </section>
+    <div id="loading" class="notice" role="status">Loading local data and district boundaries…</div>
+    <div id="error" class="notice error" role="alert" hidden></div>
+    <div id="dashboard" hidden>
+      <section class="controls" aria-label="Dashboard filters">
+        <div class="control"><label for="pollutant">Pollutant</label><select id="pollutant"><option value="pm25">Fine particles · PM2.5</option><option value="no2">Nitrogen dioxide · NO₂</option></select></div>
+        <div class="control year-control"><label for="year">Year</label><select id="year"></select></div>
+        <div class="control district-control"><label for="district">Community District</label><select id="district"></select></div>
+        <div class="control search-control"><label for="search">Find a district</label><input id="search" type="search" list="district-options" placeholder="Name, borough, or 3-digit ID" autocomplete="off"><datalist id="district-options"></datalist></div>
+        <button id="reset" type="button" class="reset">Reset</button>
+      </section>
+      <p id="search-message" class="search-message" role="status"></p>
+      <div id="selection-status" class="sr-only" aria-live="polite"></div>
+      <div class="main-grid">
+        <section class="panel map-panel" aria-labelledby="map-heading">
+          <div class="panel-heading"><div><p class="eyebrow">THE CITY AT A GLANCE</p><h2 id="map-heading">Annual PM2.5 concentration</h2></div><span id="map-year" class="badge">2023</span></div>
+          <div class="map-key"><span><i class="key-outline selected-key"></i>Selected district</span><span><i class="key-outline neighbor-key"></i>Bordering districts</span></div>
+          <div class="map-wrap"><svg id="map" viewBox="0 0 600 500" role="group" aria-label="Interactive map of NYC Community Districts"></svg></div>
+          <div id="map-legend" class="map-legend"></div>
+          <p class="caption">Click a district to compare. Keyboard: Tab to a district, then press Enter. Colors use the same scale across all years for each pollutant.</p>
+        </section>
+        <div class="detail-column">
+          <section class="panel summary-panel" aria-labelledby="district-heading">
+            <p class="eyebrow" id="district-meta"></p><h2 id="district-heading"></h2>
+            <p class="measure-label" id="measure-label"></p>
+            <div class="metrics"><div><span class="metric-label">This district</span><p><strong id="district-value"></strong> <span class="unit"></span></p></div><div><span class="metric-label">New York City</span><p><strong id="city-value"></strong> <span class="unit"></span></p></div></div>
+            <p id="difference" class="difference"></p>
+          </section>
+          <section class="panel comparison-panel" aria-labelledby="comparison-heading">
+            <p class="eyebrow">CLOSER TO HOME</p><h2 id="comparison-heading">Compare with bordering districts</h2>
+            <p class="caption" id="neighbor-count"></p>
+            <div id="comparison" class="comparison" role="list" aria-label="Selected district, bordering districts, and NYC pollution comparison"></div>
+            <p class="caption">Bar lengths start at zero. Nearby means sharing a boundary segment; districts across water are not included unless their boundaries meet.</p>
+          </section>
+        </div>
+      </div>
+      <section class="panel trend-panel" aria-labelledby="trend-heading">
+        <div class="panel-heading"><div><p class="eyebrow">THE LONGER VIEW</p><h2 id="trend-heading">How has air quality changed?</h2><p id="trend-subtitle" class="caption"></p></div><div class="trend-key"><span><i class="line-key district-line"></i>Selected district</span><span><i class="line-key city-line"></i>NYC</span></div></div>
+        <svg id="trend" viewBox="0 0 1100 300" role="img" aria-label="Annual pollution trend for the selected district and NYC"></svg>
+        <p class="caption">Select a year on the chart to update the dashboard. Use the Year menu for keyboard selection.</p>
+      </section>
+      <details class="methodology"><summary>About the data and comparisons</summary><div>
+        <p>Annual neighborhood concentrations come from the NYC Environment & Health Data Portal. PM2.5 is measured in micrograms per cubic meter (µg/m³); NO₂ is measured in parts per billion (ppb). These annual averages describe historical conditions, not today’s air quality or an individual’s exposure.</p>
+        <p>All comparisons use the same pollutant and year. The city benchmark is the portal’s official Citywide value. Percentage difference is 100 × (district − NYC) / NYC. A higher or lower value describes a relative difference, not a health-based safety classification.</p>
+        <p>The map uses the portal’s Community District geometry for all years. Community Districts are administrative areas and may differ from familiar neighborhood boundaries. Shared TopoJSON boundary arcs define neighbors; touching at a single point does not count. The map and dropdown provide all 59 districts.</p>
+        <p><a href="https://a816-dohbesp.nyc.gov/IndicatorPublic/data-explorer/air-quality/" target="_blank" rel="noopener">Pollution data: NYC Environment & Health Data Portal</a> · <a href="https://github.com/nychealth/EHDP-data/blob/production/geography/CD.topo.json" target="_blank" rel="noopener">District boundaries: NYC Health</a></p>
+      </div></details>
+    </div>
+  </main>
+  <footer><span>NYC Air & Neighborhoods</span><span>Annual means · 2009–2025 · 59 Community Districts</span></footer>
+  <div id="tooltip" role="tooltip" hidden></div>
+  <noscript><p class="notice">Enable JavaScript to use this dashboard.</p></noscript>
+</body>
+</html>

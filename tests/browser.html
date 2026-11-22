@@ -1,0 +1,55 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>RQ1 browser checks</title>
+<pre id="result">RUNNING</pre><iframe src="../index.html" width="1350" height="1100" title="Dashboard under test"></iframe>
+<script>
+(async () => {
+  const result = document.getElementById('result');
+  try {
+    const frame = document.querySelector('iframe');
+    await new Promise(resolve => frame.addEventListener('load', resolve, { once: true }));
+    const w = frame.contentWindow, doc = frame.contentDocument;
+    for (let tries = 0; doc.getElementById('dashboard').hidden && doc.getElementById('error').hidden && tries < 100; tries++) await new Promise(r => setTimeout(r, 50));
+    const check = (condition, message) => { if (!condition) throw Error(message); };
+    const el = id => doc.getElementById(id);
+    const change = (id, value) => { el(id).value = value; el(id).dispatchEvent(new w.Event('change')); };
+    check(el('error').hidden && !el('dashboard').hidden, `Load error: ${el('error').textContent}`);
+    check(doc.querySelectorAll('.district-shape').length === 59, '59 map districts');
+    check(el('district-value').textContent === '7.4', 'Default district PM2.5 value');
+    check(el('city-value').textContent === '6.7', 'Official city PM2.5 value');
+    check(el('difference').textContent.includes('10.4% above'), 'Percentage comparison');
+    check(doc.querySelectorAll('.bar-row.neighbor').length === 2, 'Manhattan CD1 neighbors');
+    change('pollutant', 'no2');
+    check(el('district-value').textContent === '21.9' && el('city-value').textContent === '15.5', 'NO2 measures');
+    check(el('map-heading').textContent.includes('NO₂'), 'Pollutant title');
+    const legend2023 = el('map-legend').querySelector('.legend-gradient').style.background;
+    const color2023 = doc.querySelector('[data-district="101"]').getAttribute('fill');
+    change('year', '2009');
+    check(el('map-year').textContent === '2009', 'Year updates');
+    check(el('map-legend').querySelector('.legend-gradient').style.background === legend2023, 'Stable color domain across years');
+    check(doc.querySelector('[data-district="101"]').getAttribute('fill') !== color2023, 'Map year encoding');
+    doc.querySelector('.district-shape[data-district="414"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+    check(el('district').value === '414' && el('neighbor-count').textContent.includes('No districts'), 'Map selection and empty neighbors');
+    el('search').value = 'Midtown';
+    el('search').dispatchEvent(new w.Event('change'));
+    check(el('district').value === '105', 'Name search');
+    el('search').value = 'no-such-district';
+    el('search').dispatchEvent(new w.Event('change'));
+    check(el('search-message').textContent.includes('No matching'), 'Search empty state');
+    const neighbor = doc.querySelector('.bar-row.neighbor button');
+    const neighborID = neighbor.closest('.bar-row').dataset.district;
+    neighbor.click();
+    check(el('district').value === neighborID, 'Comparison bar linked selection');
+    doc.querySelector('.district-shape[data-district="201"]').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    check(el('district').value === '201', 'Keyboard map selection');
+    doc.querySelector('.trend-hit').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+    check(el('year').value === '2009', 'Trend year selection');
+    el('reset').click();
+    check(el('district').value === '101' && el('year').value === '2023' && el('pollutant').value === 'pm25', 'Reset');
+    check(el('trend').querySelector('desc').textContent.includes('2025'), 'Trend full history');
+    frame.style.width = '390px';
+    await new Promise(r => setTimeout(r, 100));
+    check(doc.documentElement.scrollWidth <= doc.documentElement.clientWidth, 'Mobile layout has no horizontal overflow');
+    check(el('trend').getAttribute('viewBox').split(' ')[2] <= 390, 'Trend adapts to mobile width');
+    result.textContent = 'PASS: load, 59 boundaries, CSV values, NYC difference, neighbors, pollutant/year filters, map/bar/keyboard selection, empty states, search, trend, reset, stable colors, mobile layout.';
+  } catch (error) { result.textContent = 'FAIL: ' + error.message; }
+})();
+</script></html>
