@@ -1,5 +1,7 @@
 # NYC Air & Neighborhoods
 
+> **Main dashboard:** `python run.py` opens `index.html`, the combined air-pollution and asthma dashboard (42 UHF neighborhoods: map, ranking, scatterplot, neighborhood detail). The earlier RQ1-only Community District dashboard is kept at `/rq1.html`.
+
 A local dashboard implementing **RQ1: How does a neighborhood’s air quality compare with the city average and nearby areas?**
 
 ## Run locally
@@ -44,7 +46,8 @@ Pollution source: [NYC Environment & Health Data Portal](https://a816-dohbesp.ny
 
 - `docs/`: Deliverable 1, task requirements, instructor feedback, and the RQ1–RQ3 plan.
 
-- `index.html`, `style.css`: layout, controls, and responsive styling.
+- `index.html`: the combined dashboard (self-contained, data embedded).
+- `rq1.html`, `style.css`: the RQ1 Community District dashboard layout, controls, and responsive styling.
 - `app.js`: D3/SVG map, comparison bars, trend, and linked interactions.
 - `model.js`: data parsing, measurement indexing, percentage comparison, and adjacency.
 - `vendor/`: D3 7.9.0 and TopoJSON Client 3.1.0, with their licenses.
