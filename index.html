@@ -218,8 +218,8 @@ section[id]{scroll-margin-top:84px}
         <tr><td>Difference from city average</td><td>(Neighborhood value − citywide value) ÷ citywide value, for the selected year.</td><td>%</td><td><span class="tag">Derived</span></td></tr>
         <tr><td>Rank</td><td>Position among the 42 neighborhoods, 1 = highest value.</td><td>1–42</td><td><span class="tag">Derived</span></td></tr>
         <tr><td>Neighbors average</td><td>Mean value of the neighborhoods that share a boundary with the selected one (from the UHF42 map).</td><td>same as value</td><td><span class="tag">Derived</span></td></tr>
-        <tr><td>Double burden</td><td>In the top quarter of the 42 neighborhoods for both the chosen pollutant and the chosen asthma ED rate, in the selected year.</td><td>flag</td><td><span class="tag">Derived</span></td></tr>
-        <tr><td>Hotspot</td><td>In the top quarter for the mapped variable, and its bordering neighborhoods also average in the top quarter.</td><td>flag</td><td><span class="tag">Derived</span></td></tr>
+        <tr><td>Double burden</td><td>In the top 20% of the 42 neighborhoods (at or above the 80th percentile, ties included) for both the chosen pollutant and the chosen asthma ED rate in the same year. Applied separately to PM2.5 and NO₂. A relative priority within NYC, not a health-based limit.</td><td>flag</td><td><span class="tag">Derived</span></td></tr>
+        <tr><td>Hotspot</td><td>In the top 20% for the mapped variable, and its bordering neighborhoods also average in the top 20%. A visual concentration, not a statistical cluster test.</td><td>flag</td><td><span class="tag">Derived</span></td></tr>
       </tbody>
     </table></div>
   </div>
@@ -246,8 +246,9 @@ const pct=(v,c)=>(v-c)/c;
 const name=id=>feats.find(f=>f.properties.GEOCODE===id).properties.GEONAME;
 const ids=()=>feats.map(f=>f.properties.GEOCODE);
 const q=(k,p)=>d3.quantile(ids().map(i=>val(i,k)).filter(v=>v!=null).sort(d3.ascending),p);
-const dbl=id=>{const a=val(id,S.pol),b=val(id,S.out);return a!=null&&b!=null&&a>=q(S.pol,.75)&&b>=q(S.out,.75)};
-const hot=id=>{const k=varOf(),t=q(k,.75),v=val(id,k),nb=(D.neighbors[id]||[]).map(n=>val(n,k)).filter(x=>x!=null);return v!=null&&nb.length>0&&v>=t&&d3.mean(nb)>=t};
+const TOP=.8; // 'high' = at or above the 80th percentile of the 42 neighborhoods in the selected year (ties included), per instructor feedback
+const dbl=id=>{const a=val(id,S.pol),b=val(id,S.out);return a!=null&&b!=null&&a>=q(S.pol,TOP)&&b>=q(S.out,TOP)};
+const hot=id=>{const k=varOf(),t=q(k,TOP),v=val(id,k),nb=(D.neighbors[id]||[]).map(n=>val(n,k)).filter(x=>x!=null);return v!=null&&nb.length>0&&v>=t&&d3.mean(nb)>=t};
 const nbAvg=(id,k)=>{const nb=(D.neighbors[id]||[]).map(n=>val(n,k)).filter(x=>x!=null);return nb.length?d3.mean(nb):null};
 const RAMP=['#fbf1dc','#f6c98d','#ea8a52','#c9452c','#6e1d1d'];
 function color(k,v){
@@ -287,8 +288,8 @@ function drawMap(){
   const lg=$('legend');
   if(S.mode==='diff'){const m=Math.round(dmax[k]*100);lg.innerHTML=`<span>Below city average</span><span class="ramp" style="background:linear-gradient(90deg,#0a8a82,#f1efe9,#c43d2b)"></span><span>${m}%+ above</span>`}
   else{const b=breaks(k);lg.innerHTML=`<span>Quintiles, ${U[k]}:</span>`+RAMP.map((c,i)=>`<span style="display:inline-flex;align-items:center;gap:4px"><span style="width:14px;height:10px;border-radius:2px;background:${c}"></span>${i===0?'< '+fmt(b[0],k):i===4?'≥ '+fmt(b[3],k):fmt(b[i-1],k)+'–'+fmt(b[i],k)}</span>`).join('')}
-  if(S.dbl)lg.innerHTML+=`<span style="margin-left:10px"><span style="color:var(--accent)">●</span> double burden: top quarter for both ${L[S.pol]} and asthma</span>`;
-  if(S.hot)lg.innerHTML+=`<span>┄ hotspot: top quarter and so are its neighbors</span>`;
+  if(S.dbl)lg.innerHTML+=`<span style="margin-left:10px"><span style="color:var(--accent)">●</span> double burden: top 20% for both ${L[S.pol]} and asthma, same year</span>`;
+  if(S.hot)lg.innerHTML+=`<span>┄ hotspot: top 20% and so are its neighbors</span>`;
 }
 /* ---------- ranked bars ---------- */
 function drawBars(){
@@ -308,10 +309,18 @@ function drawScatter(){
   const x=d3.scaleLinear().domain(d3.extent(pts,p=>p.x)).nice().range([m.l,W-m.r]);
   const y=d3.scaleLinear().domain([0,d3.max(pts,p=>p.y)]).nice().range([H-m.b,m.t]);
   const cx=city(xk),cy=city(S.out);
-  if(cx!=null&&cy!=null){svg.append('rect').attr('x',x(cx)).attr('y',m.t).attr('width',W-m.r-x(cx)).attr('height',y(cy)-m.t).attr('fill','var(--accent)').attr('opacity',.07);
+  const thr=S.dbl&&S.sx==='pol'&&pts.length>2;
+  if(thr){const tx=q(S.pol,TOP),ty=q(S.out,TOP);
+    svg.append('rect').attr('x',x(tx)).attr('y',m.t).attr('width',Math.max(0,W-m.r-x(tx))).attr('height',Math.max(0,y(ty)-m.t)).attr('fill','var(--accent)').attr('opacity',.1);
+    svg.append('line').attr('x1',x(tx)).attr('x2',x(tx)).attr('y1',m.t).attr('y2',H-m.b).attr('stroke','var(--accent)').attr('stroke-width',1.5).attr('stroke-dasharray','6 3');
+    svg.append('line').attr('x1',m.l).attr('x2',W-m.r).attr('y1',y(ty)).attr('y2',y(ty)).attr('stroke','var(--accent)').attr('stroke-width',1.5).attr('stroke-dasharray','6 3');
+    svg.append('text').attr('x',x(tx)+5).attr('y',H-m.b-6).attr('font-size',11).attr('fill','var(--accent)').attr('font-weight',600).text(`top 20%: ${fmt(tx,S.pol)}`);
+    svg.append('text').attr('x',m.l+6).attr('y',y(ty)-5).attr('font-size',11).attr('fill','var(--accent)').attr('font-weight',600).text(`top 20%: ${fmt(ty,S.out)}`);
+    svg.append('text').attr('x',W-m.r-4).attr('y',m.t+14).attr('text-anchor','end').attr('font-size',11.5).attr('fill','var(--accent)').attr('font-weight',600).text('double burden: top 20% on both')}
+  if(cx!=null&&cy!=null){if(!thr)svg.append('rect').attr('x',x(cx)).attr('y',m.t).attr('width',W-m.r-x(cx)).attr('height',y(cy)-m.t).attr('fill','var(--accent)').attr('opacity',.07);
     svg.append('line').attr('x1',x(cx)).attr('x2',x(cx)).attr('y1',m.t).attr('y2',H-m.b).attr('stroke','var(--quiet)').attr('stroke-dasharray','4 3');
     svg.append('line').attr('x1',m.l).attr('x2',W-m.r).attr('y1',y(cy)).attr('y2',y(cy)).attr('stroke','var(--quiet)').attr('stroke-dasharray','4 3');
-    svg.append('text').attr('x',W-m.r-4).attr('y',m.t+14).attr('text-anchor','end').attr('font-size',11.5).attr('fill','var(--accent)').attr('font-weight',600).text(S.sx==='pol'?'higher pollution and asthma':'higher poverty and asthma')}
+    svg.append('text').attr('x',W-m.r-4).attr('y',m.t+14).attr('text-anchor','end').attr('font-size',11.5).attr('fill','var(--accent)').attr('font-weight',600).text(thr?'':S.sx==='pol'?'higher pollution and asthma':'higher poverty and asthma')}
   const gx=svg.append('g').attr('transform',`translate(0,${H-m.b})`).call(d3.axisBottom(x).ticks(W<520?4:7));
   const gy=svg.append('g').attr('transform',`translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5));
   [gx,gy].forEach(g=>{g.selectAll('text').attr('fill','var(--quiet)').attr('font-size',11);g.selectAll('line,path').attr('stroke','var(--rule)')});
@@ -319,7 +328,8 @@ function drawScatter(){
   svg.append('text').attr('x',m.l+4).attr('y',m.t+4).attr('font-size',11.5).attr('fill','var(--quiet)').attr('dy','.7em').text(`↑ ${S.out==='ed_child'?'Child':'Adult'} ED visits per 10,000`);
   const r=pts.length>2?d3.mean(pts,p=>p.x)&&corr(pts):null;
   $('sc-title').textContent=S.sx==='pol'?`Does more pollution go with more asthma ED visits? (${S.year})`:`Does more poverty go with more asthma ED visits? (${S.year})`;
-  $('sc-note').textContent=r==null?'':`Correlation across the ${pts.length} neighborhoods: r = ${r.toFixed(2)}. Hover a dot for its values; click to select.`;
+  {const sub=document.querySelector('#scatter-card .sub');if(sub)sub.textContent=thr?'Each dot is a neighborhood · grey lines = city averages · red lines = top-20% thresholds · shaded = double burden · drag to select a group':'Each dot is a neighborhood · lines = city averages · shaded = above average on both · drag to select a group'}
+  $('sc-note').textContent=r==null?(S.sx==='poverty'?'No poverty data before 2011: move the year slider to 2011 or later.':'Not enough data for this year.'):`Correlation across the ${pts.length} neighborhoods: r = ${r.toFixed(2)}. Hover a dot for its values; click to select.`;
   const brush=d3.brush().extent([[m.l,m.t],[W-m.r,H-m.b]]).on('end',e=>{
     if(!e.sourceEvent)return;
     if(!e.selection){if(S.brush){S.brush=null;render()}return}

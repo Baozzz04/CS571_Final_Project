@@ -1,66 +1,103 @@
-# NYC Air & Neighborhoods
+# NYC Air Quality & Asthma Dashboard
 
-> **Main dashboard:** `python run.py` opens `index.html`, the combined air-pollution and asthma dashboard (42 UHF neighborhoods: map, ranking, scatterplot, neighborhood detail). The earlier RQ1-only Community District dashboard is kept at `/rq1.html`.
+An interactive dashboard comparing neighborhood air pollution with asthma emergency department (ED) visits across New York City's 42 United Hospital Fund (UHF) neighborhoods, 2009–2023.
 
-A local dashboard implementing **RQ1: How does a neighborhood’s air quality compare with the city average and nearby areas?**
+CS 571 Semester Project, Final Dashboard (UMass Amherst, Fall 2026).
 
-## Run locally
+**Live dashboard:** `https://<username>.github.io/CS571_Final_Project/` *(fill in once GitHub Pages is on; see below)*
 
-Requires Python 3 and a modern browser. No package installation or build step is needed.
+## Who it is for and what it answers
 
-From this project folder:
+| User | Questions the dashboard answers |
+|---|---|
+| **NYC residents**, especially families affected by asthma | How does my neighborhood's air compare with the city average and nearby neighborhoods? How common are asthma ED visits here? Where is the air cleanest or worst? |
+| **Public health officials and planners** | Which neighborhoods have the most pollution, and do they cluster? Does more pollution go with more asthma ED visits? Which neighborhoods carry a double burden of both? |
+
+## Running it
+
+`index.html` is self-contained: D3 and all the data are embedded in it.
+
+- **Hosted:** open the GitHub Pages link above.
+- **Locally, no setup:** double-click `index.html`, or run `python3 run.py`, which serves the folder and opens the dashboard.
+
+### Publishing on GitHub Pages
+
+In the GitHub repo go to **Settings → Pages**, set **Source** to *Deploy from a branch*, then choose `main` and `/ (root)`. After a minute or two the site is live at `https://<username>.github.io/CS571_Final_Project/`.
+
+## How to use it
+
+Four linked views share one selection: picking a neighborhood in any view highlights it in all of them.
+
+1. **Map:** the 42 neighborhoods coloured by pollution or asthma rate, either as quintiles (*Level*) or as the % difference from the city average.
+2. **Ranking:** all 42 sorted high to low, with the city average marked.
+3. **Scatterplot:** pollution (or poverty) against asthma ED rate, one dot per neighborhood, with r for the selected year. With *Double burden* on, red lines mark the top-20% thresholds and the shaded corner holds the double-burden neighborhoods. Drag a rectangle to select a group; everything else fades in the other views.
+4. **Neighborhood detail:** values against the city, the bordering neighborhoods and the rank, badges, and 2009–2023 trend lines.
+
+The control bar switches the pollutant (PM2.5 / NO₂), the age group (children 5–17 / adults) and the year. The map panel switches what the map and ranking show, the colour mode, and the **Double burden** and **Hotspots** overlays. *Find a neighborhood* jumps to one by name. *Copy link to this view* stores the full state in the URL, and *Reset* restores the defaults. The **About the data** section at the bottom of the page explains every attribute and its limits.
+
+## Data
+
+All indicators come from the **[NYC Environment & Health Data Portal](https://a816-dohbesp.nyc.gov/IndicatorPublic/)** (NYC Department of Health and Mental Hygiene) at UHF42 neighborhood level, downloaded from the portal's public data repository, [nychealth/EHDP-data](https://github.com/nychealth/EHDP-data).
+
+| Field | Portal indicator (ID) | Unit | Years | Original source |
+|---|---|---|---|---|
+| `pm25` | Fine particles (PM2.5), annual mean (2023) | µg/m³ | 2009–2025 | NYC Community Air Survey (NYCCAS) |
+| `no2` | Nitrogen dioxide, annual mean (2025) | ppb | 2009–2025 | NYCCAS |
+| `ed_child` | Asthma ED visits, age 5–17, estimated annual rate (2379) | per 10,000 | 2005–2023 | NYS SPARCS hospital discharge data |
+| `ed_adult` | Asthma ED visits, adults, age-adjusted rate (2380) | per 10,000 | 2005–2023 | NYS SPARCS |
+| `poverty` | Neighborhood poverty, % below the federal poverty level (103) | % | 2011–2023 | ACS 5-year estimates, shown at the window's end year |
+
+Neighborhood boundaries: `UHF42.geo.json` from [nycehs/NYC_geography](https://github.com/nycehs/NYC_geography).
+
+**Limitations.** Pollution values are modelled neighborhood averages and ED rates are annual, so the dashboard compares neighborhoods and years, not individual exposure. ED visits dropped in 2020–21 because of COVID-19. Correlation across neighborhoods is not evidence of cause: asthma ED rates track poverty (r ≈ 0.8) far more closely than PM2.5 (r ≈ 0.05–0.2).
+
+### Derived attributes (computed in the browser)
+
+- **Difference from city average** = (neighborhood − citywide) ÷ citywide, using the portal's official citywide value for the same year.
+- **Rank** = position among the 42 neighborhoods (1 = highest).
+- **Neighbors average** = mean of the neighborhoods that share a boundary.
+- **Double burden** = at or above the 80th percentile of the 42 neighborhoods (top 20%, ties included) for **both** the chosen pollutant and the chosen asthma ED rate in the same year, applied separately to PM2.5 and NO₂. This follows the instructor's feedback on Deliverable 2. It is a relative priority within NYC, not a health-based limit.
+- **Hotspot** = top 20% on the mapped variable, and its bordering neighborhoods also average in the top 20%. A visual concentration, not a statistical cluster test.
+- **r** = Pearson correlation across the 42 neighborhoods for the selected year.
+
+### Rebuilding the data
 
 ```bash
-python3 run.py
+python3 scripts/build_data.py --embed index.html
 ```
 
-The launcher opens the dashboard in your browser automatically and prints its URL. It uses port 8000 when available, or selects a free port if 8000 is occupied. You can run the script from any directory by providing its path. Opening `index.html` directly will not work because browsers restrict local CSV requests.
+This downloads the five portal indicators and the boundary file into `raw/`, joins them by neighborhood and year, adds citywide values, computes adjacency, writes `data/uhf42.json`, and replaces the data embedded in `index.html`. Python 3.9+, standard library only. Rerunning it on the December 2026 portal data reproduces the current `index.html` exactly.
 
-D3, TopoJSON, district boundaries, and the measurement files are included locally, so the dashboard works without internet after setup. The external source links are optional. Stop the server with Ctrl+C.
+## Changes since Deliverable 2
 
-## RQ1 workflow
+- "High" for double burden and hotspots is now the **top 20%** (80th percentile), not the top quarter, per instructor feedback.
+- The scatterplot draws the two top-20% thresholds and shades the double-burden region when the overlay is on.
+- Restyled layout with section navigation, a reset button and keyboard selection on the map.
 
-1. Select PM2.5 or NO₂ and a year from 2009–2025. The default is PM2.5 in 2023.
-2. Select a Community District on the map or in the dropdown. Search by name, borough, or three-digit district ID; choose a suggestion or press Enter for a unique match.
-3. Compare its annual concentration with the official NYC value and percentage difference.
-4. Compare the district with its bordering districts in the bar chart. Click a district label to select it.
-5. Inspect the 2009–2025 trend alongside NYC. Hover for values or click a year to update the other views.
+## Project structure
 
-Map districts also support keyboard selection with Tab and Enter/Space. The Year and Community District menus provide keyboard alternatives to chart interactions. Reset restores the initial filters.
-
-## Data and definitions
-
-- `data/pm25.csv`: `Annual mean mcg/m3`, displayed as µg/m³.
-- `data/no2.csv`: `Annual mean ppb`.
-- Both files contain 59 CD records and an official Citywide record for every year from 2009 through 2025. Other geography types and seasonal columns are retained in the source files but not used by RQ1.
-- Measurements are joined by geography type, GeoID, and year. NYC values come from Citywide rows rather than averages of district values.
-- Percentage difference: `100 * (district - NYC) / NYC`.
-- Nearby districts share at least one boundary arc in the NYC Health TopoJSON geometry. Point-only contacts do not count. Rockaway and Broad Channel (Queens CD14) has no neighbors under this definition; the dashboard explicitly shows that state.
-- The pollution color domain covers all CD values across 2009–2025 for each pollutant, so a given concentration retains its color across years. Gray indicates missing values.
-- These historical annual means are not real-time AQI or individual exposure estimates. Above/below NYC describes relative concentration rather than a safe/unsafe classification.
-- The same geometry snapshot is used across all years; no historical boundary reconstruction is performed.
-
-Pollution source: [NYC Environment & Health Data Portal](https://a816-dohbesp.nyc.gov/IndicatorPublic/data-explorer/air-quality/). Boundary provenance is recorded in [data/README.md](data/README.md).
-
-## Files
-
-- `docs/`: Deliverable 1, task requirements, instructor feedback, and the RQ1–RQ3 plan.
-
-- `index.html`: the combined dashboard (self-contained, data embedded).
-- `rq1.html`, `style.css`: the RQ1 Community District dashboard layout, controls, and responsive styling.
-- `app.js`: D3/SVG map, comparison bars, trend, and linked interactions.
-- `model.js`: data parsing, measurement indexing, percentage comparison, and adjacency.
-- `vendor/`: D3 7.9.0 and TopoJSON Client 3.1.0, with their licenses.
-- `tests/`: data validation and real-browser interaction checks.
-
-RQ2 and RQ3 remain planned in [docs/plan.md](docs/plan.md); this implementation is limited to RQ1.
-
-## Verification
-
-Run the data checks with Node.js (no npm installation required):
-
-```bash
-node --test tests/data.test.cjs
+```
+index.html              main dashboard: HTML, CSS, JavaScript, D3 and data in one file
+run.py                  local launcher (python3 run.py)
+scripts/build_data.py   reproducible data pipeline for index.html
+docs/                   Deliverable 1, task requirements, instructor feedback, design plan
+rq1.html, app.js, model.js, style.css, data/*.csv, data/districts.topo.json
+                        earlier RQ1-only prototype at Community District level (kept for reference)
+tests/                  data and browser checks for the RQ1 prototype
+vendor/                 D3 7.9.0 and TopoJSON Client 3.1.0, with licenses
+NYC_Air_Asthma_Dashboard_Prototype.html   Deliverable 2 prototype (standalone)
 ```
 
-With the local server running, open `/tests/browser.html` at the printed server URL to run interaction checks. The page reports PASS or FAIL and checks map coverage, CSV values, city comparison, adjacency, pollutant/year changes, linked selection, keyboard selection, search, empty states, trend selection, reset, stable color domains, and mobile layout.
+The RQ1 prototype's tests still run: `node --test tests/data.test.cjs`, and `/tests/browser.html` with `python3 run.py` running.
+
+## Built with
+
+[D3.js](https://d3js.org/) v7.9.0, plain HTML/CSS/JavaScript, and Python (standard library).
+
+## Team
+
+- Bao
+- Parthav Elangovan
+- Hoang (Justin) Ly
+
+<!-- Complete full names, and add a note on AI tools used if the course requires it. -->

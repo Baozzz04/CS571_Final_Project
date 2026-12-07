@@ -1,2 +1,5 @@
 # VS Code workspace files
 .vscode/
+
+# downloaded by scripts/build_data.py
+raw/
