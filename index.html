@@ -239,6 +239,8 @@ const S={pol:'pm25',out:'ed_child',map:'pol',mode:'level',year:2019,dbl:true,hot
 let D,byKey,feats,proj,path,ext={},dmax={};
 const $=id=>document.getElementById(id), tip=$('tip');
 const varOf=()=>S.map==='pol'?S.pol:S.out;
+const hasData=k=>ids().some(i=>val(i,k)!=null);
+const noData=k=>`No data for ${L[k]} in ${S.year}. Try another year.`;
 const val=(id,k,y=S.year)=>{const r=byKey.get(id+'|'+y);return r&&r[k]!=null?r[k]:null};
 const city=(k,y=S.year)=>(D.city[y]||{})[k]??null;
 const fmt=(v,k)=>v==null?'—':(k==='pm25'?v.toFixed(1):k==='poverty'?v.toFixed(1)+'%':Math.round(v)+'');
@@ -286,6 +288,7 @@ function drawMap(){
   $('map-title').textContent=`${L[k]}, ${S.year}`;
   $('map-sub').textContent=S.mode==='diff'?'Difference from the citywide value · click a neighborhood for details':`${U[k]} · click a neighborhood for details`;
   const lg=$('legend');
+  if(!hasData(k)){$('map-sub').textContent='Click a neighborhood for details';lg.innerHTML=`<span>${noData(k)}</span>`;return}
   if(S.mode==='diff'){const m=Math.round(dmax[k]*100);lg.innerHTML=`<span>Below city average</span><span class="ramp" style="background:linear-gradient(90deg,#0a8a82,#f1efe9,#c43d2b)"></span><span>${m}%+ above</span>`}
   else{const b=breaks(k);lg.innerHTML=`<span>Quintiles, ${U[k]}:</span>`+RAMP.map((c,i)=>`<span style="display:inline-flex;align-items:center;gap:4px"><span style="width:14px;height:10px;border-radius:2px;background:${c}"></span>${i===0?'< '+fmt(b[0],k):i===4?'≥ '+fmt(b[3],k):fmt(b[i-1],k)+'–'+fmt(b[i],k)}</span>`).join('')}
   if(S.dbl)lg.innerHTML+=`<span style="margin-left:10px"><span style="color:var(--accent)">●</span> double burden: top 20% for both ${L[S.pol]} and asthma, same year</span>`;
@@ -295,6 +298,7 @@ function drawMap(){
 function drawBars(){
   const k=varOf(),rows=ids().map(id=>({id,v:val(id,k)})).filter(r=>r.v!=null).sort((a,b)=>b.v-a.v),mx=d3.max(rows,r=>r.v)*1.05,c=city(k);
   $('bar-title').textContent=`Ranking: ${L[k]}, ${S.year}`;
+  if(!rows.length){$('bars').innerHTML=`<p class="note">${noData(k)}</p>`;return}
   $('bars').innerHTML=rows.map((r,i)=>`<div tabindex="0" role="button" class="bar${S.sel===r.id?' on':''}${S.brush&&!S.brush.has(r.id)?' dim':''}" data-id="${r.id}"><span class="nm">${i+1}. ${name(r.id)}</span><span class="tr"><span class="fl" style="width:${r.v/mx*100}%;background:${color(k,r.v)}"></span>${S.dbl&&dbl(r.id)?'<span class="flag">●</span>':''}</span><span class="v">${fmt(r.v,k)}</span></div>`).join('')
     +(c!=null?`<div class="cityline" style="left:calc(156px + (100% - 206px) * ${c/mx})" title="City average ${fmt(c,k)}"></div>`:'');
   if(innerWidth<=900){const cl=$('bars').querySelector('.cityline');if(cl)cl.style.left=`calc(126px + (100% - 172px) * ${c/mx})`}
@@ -306,6 +310,10 @@ function drawScatter(){
   const el=$('scatter'),W=el.clientWidth,H=el.clientHeight,m={l:46,r:14,t:10,b:38};
   el.innerHTML='';const svg=d3.select(el).append('svg').attr('viewBox',`0 0 ${W} ${H}`);
   const xk=S.sx==='pol'?S.pol:'poverty';const pts=ids().map(id=>({id,x:val(id,xk),y:val(id,S.out)})).filter(p=>p.x!=null&&p.y!=null);
+  if(!pts.length){
+    $('sc-title').textContent=`Does more ${S.sx==='pol'?'pollution':'poverty'} go with more asthma ED visits? (${S.year})`;
+    document.querySelector('#scatter-card .sub').textContent='';$('sc-note').textContent='';
+    svg.append('text').attr('x',W/2).attr('y',H/2).attr('text-anchor','middle').attr('font-size',W<520?12:15).attr('fill','var(--quiet)').text(noData([xk,S.out].find(k=>!hasData(k))));return}
   const x=d3.scaleLinear().domain(d3.extent(pts,p=>p.x)).nice().range([m.l,W-m.r]);
   const y=d3.scaleLinear().domain([0,d3.max(pts,p=>p.y)]).nice().range([H-m.b,m.t]);
   const cx=city(xk),cy=city(S.out);
